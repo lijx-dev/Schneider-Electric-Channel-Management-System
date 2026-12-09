@@ -1025,3 +1025,85 @@ async def test_admin_can_list_export_and_update_redemption_orders(
     )
     assert verify_resp.status_code == 200
     assert verify_resp.json()["data"]["items"][0]["id"] == order_id
+
+
+@pytest.mark.asyncio
+async def test_admin_can_cancel_multiple_orders_in_same_month(
+    client,
+    admin_credentials,
+    test_db,
+):
+    """同一用户同一自然月取消多个订单不应因退款流水唯一键冲突而失败。"""
+    token = await login_admin(client, admin_credentials)
+    headers = admin_headers(token)
+    current_month = datetime.now().strftime("%Y-%m")
+
+    async with test_db() as session:
+        user = User(
+            openid="admin_cancel_twice_user",
+            phone="13800005555",
+            real_name="重复取消用户",
+            nickname="重复取消用户",
+            province="上海",
+            company="取消公司",
+            job_role="销售",
+            total_score=500,
+            correct_count=0,
+            total_count=0,
+        )
+        session.add(user)
+        await session.flush()
+        user_id = user.id
+
+        order_ids = []
+        for idx, cost in enumerate((100, 50), start=1):
+            order = EnergyRedemptionRecord(
+                user_id=user_id,
+                client_record_id=f"client-cancel-{idx}",
+                batch_id=f"batch-cancel-{idx}",
+                product_id=f"gift-cancel-{idx}",
+                product_name=f"取消测试礼品{idx}",
+                cost=cost,
+                quantity=1,
+                unit_cost=cost,
+                total_cost=cost,
+                status="pending",
+                receiver_name="收货人",
+                receiver_phone="13800006666",
+                receiver_region="上海市",
+                receiver_address="测试地址 1 号",
+                receiver_note="",
+            )
+            session.add(order)
+            await session.flush()
+            order_ids.append(order.id)
+        await session.commit()
+
+    first = await client.put(
+        f"/api/admin/redemption-orders/{order_ids[0]}/status",
+        headers=headers,
+        json={"status": "cancelled"},
+    )
+    assert first.status_code == 200
+    assert first.json()["data"]["status"] == "cancelled"
+
+    second = await client.put(
+        f"/api/admin/redemption-orders/{order_ids[1]}/status",
+        headers=headers,
+        json={"status": "cancelled"},
+    )
+    assert second.status_code == 200, second.text
+    assert second.json()["data"]["status"] == "cancelled"
+
+    async with test_db() as session:
+        txns = (
+            await session.execute(
+                select(EnergyTransaction).where(
+                    EnergyTransaction.user_id == user_id,
+                    EnergyTransaction.type == "order_refund",
+                    EnergyTransaction.related_month == current_month,
+                )
+            )
+        ).scalars().all()
+        assert len(txns) == 1, "同月多次取消应合并为一条退款流水"
+        assert txns[0].amount == 150

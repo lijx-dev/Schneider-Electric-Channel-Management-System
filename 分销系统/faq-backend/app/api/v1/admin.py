@@ -1602,18 +1602,35 @@ async def update_admin_redemption_order_status(
         # total_score 是累计获得能量，不扣减已兑换；取消订单后 redeemed_energy
         # 自动排除 cancelled 状态记录，available_energy 自动恢复
         refund_amount = record.total_cost or 0
-        refund_txn = EnergyTransaction(
-            user_id=user.id,
-            amount=refund_amount,
-            type="order_refund",
-            title="兑换订单取消退款",
-            description=f"取消兑换「{record.product_name}」退还 {refund_amount} 格施能量",
-            related_type="redemption",
-            related_id=str(record.id),
-            related_month=datetime.now().strftime("%Y-%m"),
-            status="issued",
+        current_month = datetime.now().strftime("%Y-%m")
+        refund_desc = f"取消兑换「{record.product_name}」退还 {refund_amount} 格施能量"
+        # energy_transactions 上存在 (user_id, type, related_month) 唯一键，
+        # 同一用户同一自然月内取消多个订单时必须合并为一条退款流水，否则约束冲突。
+        existing = await db.execute(
+            select(EnergyTransaction).where(
+                EnergyTransaction.user_id == user.id,
+                EnergyTransaction.type == "order_refund",
+                EnergyTransaction.related_month == current_month,
+            )
         )
-        db.add(refund_txn)
+        refund_txn = existing.scalar_one_or_none()
+        if refund_txn is not None:
+            refund_txn.amount = (refund_txn.amount or 0) + refund_amount
+            refund_txn.description = f"{refund_txn.description}；{refund_desc}"[:255]
+            refund_txn.related_id = str(record.id)
+        else:
+            refund_txn = EnergyTransaction(
+                user_id=user.id,
+                amount=refund_amount,
+                type="order_refund",
+                title="兑换订单取消退款",
+                description=refund_desc,
+                related_type="redemption",
+                related_id=str(record.id),
+                related_month=current_month,
+                status="issued",
+            )
+            db.add(refund_txn)
 
     record.status = status
     await db.flush()
