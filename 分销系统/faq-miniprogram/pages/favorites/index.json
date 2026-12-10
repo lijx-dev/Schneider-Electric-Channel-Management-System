@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "收藏与共享",
+  "navigationBarBackgroundColor": "#00B050",
+  "navigationBarTextStyle": "white",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark"
+}

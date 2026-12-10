@@ -1,0 +1,42 @@
+<view class="detail-page">
+  <view wx:if="{{loading}}" class="state-card">加载中...</view>
+
+  <view wx:elif="{{error}}" class="state-card">
+    <text class="state-title">{{error}}</text>
+    <text class="state-copy">可能已被创建者删除或取消共享。</text>
+    <view class="back-btn" bindtap="goBack">返回</view>
+  </view>
+
+  <block wx:else>
+    <view class="content-card">
+      <view class="owner-row">
+        <view class="owner-copy">
+          <text class="owner-name">{{isOwner ? '我的收藏' : ownerName}}</text>
+          <text class="owner-meta">{{updatedAtText}} 更新</text>
+        </view>
+        <text wx:if="{{!isOwner}}" class="shared-badge">共享内容</text>
+      </view>
+
+      <text class="content-text">{{content}}</text>
+
+      <view wx:if="{{tags.length}}" class="tag-list">
+        <text class="tag-chip" wx:for="{{tags}}" wx:key="id">{{item.name}}</text>
+      </view>
+    </view>
+
+    <view class="meta-card">
+      <text class="meta-label">共享状态</text>
+      <text class="meta-value">{{shareText}}</text>
+      <text wx:if="{{!isOwner}}" class="meta-hint">只有创建者可以编辑或删除，你可以复制文字使用。</text>
+    </view>
+
+    <view class="action-bar">
+      <button class="action-btn primary" bindtap="copyContent">复制文字</button>
+      <block wx:if="{{isOwner}}">
+        <button class="action-btn" bindtap="goToEdit">编辑</button>
+        <button class="action-btn" bindtap="adjustShare">调整共享</button>
+        <button class="action-btn danger" bindtap="deleteItem">删除</button>
+      </block>
+    </view>
+  </block>
+</view>

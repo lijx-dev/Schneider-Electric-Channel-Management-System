@@ -13,6 +13,7 @@ logger = get_logger(__name__)
 WECHAT_JSCODE2SESSION_URL = "https://api.weixin.qq.com/sns/jscode2session"
 WECHAT_TOKEN_URL = "https://api.weixin.qq.com/cgi-bin/token"
 WECHAT_GET_PHONE_URL = "https://api.weixin.qq.com/wxa/business/getuserphonenumber"
+WECHAT_MSG_SEC_CHECK_URL = "https://api.weixin.qq.com/wxa/msg_sec_check"
 WECHAT_SUBSCRIBE_SEND_URL = "https://api.weixin.qq.com/cgi-bin/message/subscribe/send"
 WECHAT_WXACODE_UNLIMIT_URL = "https://api.weixin.qq.com/wxa/getwxacodeunlimit"
 
@@ -126,6 +127,56 @@ async def get_access_token() -> str:
     _access_token_cache["token"] = data["access_token"]
     _access_token_cache["expires_at"] = current_time + data["expires_in"]
     return data["access_token"]
+
+
+async def check_text_security(openid: str, content: str) -> dict:
+    """调用微信 msgSecCheck 检测用户文本。
+
+    返回微信 result 结构，至少包含 suggest（pass/review/risky）。
+    开发环境未配置 AppID 时直接放行，避免本地无法保存。
+    """
+    text = str(content or "").strip()
+    if not text:
+        return {"suggest": "pass", "label": 100}
+
+    if settings.DEBUG and not settings.WECHAT_APPID:
+        return {"suggest": "pass", "label": 100}
+
+    access_token = await get_access_token()
+    url = f"{WECHAT_MSG_SEC_CHECK_URL}?access_token={access_token}"
+
+    # 微信接口单次内容长度有限，按 2000 字分段检测。
+    chunks = [text[i : i + 2000] for i in range(0, len(text), 2000)]
+    last_result: dict = {"suggest": "pass"}
+
+    for chunk in chunks:
+        payload = {
+            "content": chunk,
+            "version": 2,
+            "scene": 2,
+            "openid": openid,
+        }
+        async with _build_wechat_http_client() as client:
+            response = await client.post(url, json=payload)
+            data = response.json()
+
+        errcode = data.get("errcode")
+        result = data.get("result") or {}
+        if errcode == 87014:
+            return {"suggest": "risky", "label": result.get("label", 0)}
+        if errcode not in (0, None):
+            logger.error(
+                "msg_sec_check_error",
+                errcode=errcode,
+                errmsg=data.get("errmsg"),
+            )
+            raise ValueError(f"Failed to check content: {data.get('errmsg')}")
+
+        last_result = result
+        if result.get("suggest") in ("risky", "review"):
+            return result
+
+    return last_result
 
 
 async def get_user_phone_number(code: str) -> str:

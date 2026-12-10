@@ -1,0 +1,155 @@
+<view class="edit-page">
+  <view wx:if="{{loading}}" class="state-card">加载中...</view>
+
+  <block wx:else>
+    <view class="form-card">
+      <view class="label-row">
+        <text class="section-label">收藏内容</text>
+        <text class="counter">{{contentLength}}/5000</text>
+      </view>
+      <textarea
+        class="content-input"
+        value="{{content}}"
+        placeholder="直接粘贴或输入要收藏的文字"
+        maxlength="5000"
+        auto-height
+        bindinput="onContentInput"
+      />
+      <view class="paste-row">
+        <text class="paste-btn" bindtap="pasteFromClipboard">从剪贴板粘贴</text>
+      </view>
+    </view>
+
+    <view class="form-card">
+      <text class="section-label">标签</text>
+      <view wx:if="{{tags.length}}" class="tag-list">
+        <view class="tag-chip" wx:for="{{tags}}" wx:key="*this">
+          <text>{{item}}</text>
+          <text class="tag-remove" data-index="{{index}}" catchtap="removeTag">×</text>
+        </view>
+      </view>
+      <view class="tag-input-row">
+        <input
+          class="tag-input"
+          value="{{tagInput}}"
+          placeholder="输入标签后点击添加"
+          maxlength="30"
+          bindinput="onTagInput"
+          confirm-type="done"
+          bindconfirm="addTag"
+        />
+        <view class="tag-add" bindtap="addTag">添加</view>
+      </view>
+      <view wx:if="{{tagSuggestions.length}}" class="suggest-row">
+        <text
+          class="suggest-chip"
+          wx:for="{{tagSuggestions}}"
+          wx:key="*this"
+          data-name="{{item}}"
+          bindtap="useSuggestion"
+        >{{item}}</text>
+      </view>
+      <text class="hint">最多10个标签，标签会随共享内容一起展示。</text>
+    </view>
+
+    <view class="form-card">
+      <text class="section-label">可见范围</text>
+      <view class="visibility-row">
+        <view
+          class="visibility-option {{visibility === 'private' ? 'active' : ''}}"
+          data-value="private"
+          bindtap="setVisibility"
+        >
+          <text class="visibility-title">仅自己可见</text>
+          <text class="visibility-copy">默认，不向任何人展示</text>
+        </view>
+        <view
+          class="visibility-option {{visibility === 'shared' ? 'active' : ''}}"
+          data-value="shared"
+          bindtap="setVisibility"
+        >
+          <text class="visibility-title">共享</text>
+          <text class="visibility-copy">共享给指定小组或成员</text>
+        </view>
+      </view>
+
+      <block wx:if="{{visibility === 'shared'}}">
+        <view class="target-block">
+          <text class="target-title">共享给小组</text>
+          <view wx:if="{{!groups.length}}" class="empty-tip">还没有小组，可先到“共享小组”创建。</view>
+          <view
+            class="select-row"
+            wx:for="{{groups}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="toggleGroup"
+          >
+            <view class="check-box {{selectedGroupMap[item.id] ? 'checked' : ''}}">
+              <text wx:if="{{selectedGroupMap[item.id]}}">✓</text>
+            </view>
+            <view class="select-copy">
+              <text class="select-name">{{item.name}}</text>
+              <text class="select-meta">{{item.member_count}} 位成员 · {{item.item_count}} 条内容</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="target-block">
+          <text class="target-title">共享给指定成员</text>
+          <view wx:if="{{!coMembers.length}}" class="empty-tip">暂无可选同组成员；也可以让对方先加入小组。</view>
+          <view
+            class="select-row"
+            wx:for="{{coMembers}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="toggleMember"
+          >
+            <view class="check-box {{selectedUserMap[item.id] ? 'checked' : ''}}">
+              <text wx:if="{{selectedUserMap[item.id]}}">✓</text>
+            </view>
+            <view class="select-copy">
+              <text class="select-name">{{item.name}}</text>
+              <text class="select-meta">{{item.company || '同组成员'}}</text>
+            </view>
+          </view>
+        </view>
+
+        <view class="target-block">
+          <text class="target-title">按手机号共享给用户</text>
+          <view class="phone-row">
+            <input
+              class="phone-input"
+              type="number"
+              maxlength="11"
+              value="{{sharePhoneInput}}"
+              placeholder="输入对方11位手机号"
+              bindinput="onSharePhoneInput"
+              confirm-type="done"
+              bindconfirm="addSharePhone"
+            />
+            <view class="tag-add" bindtap="addSharePhone">添加</view>
+          </view>
+          <view wx:if="{{selectedPhones.length}}" class="tag-list">
+            <view class="tag-chip" wx:for="{{selectedPhones}}" wx:for-item="phone" wx:key="*this">
+              <text>{{phone}}</text>
+              <text class="tag-remove" data-index="{{index}}" catchtap="removeSharePhone">×</text>
+            </view>
+          </view>
+          <view wx:if="{{externalTargets.length}}" class="tag-list">
+            <view class="tag-chip external" wx:for="{{externalTargets}}" wx:for-item="target" wx:key="target_id">
+              <text>{{target.name}}</text>
+              <text class="tag-remove" data-id="{{target.target_id}}" catchtap="removeExternalTarget">×</text>
+            </view>
+          </view>
+          <text class="hint">可输入非本组成员的手机号，对方会在“共享给我”中看到这条内容。</text>
+        </view>
+      </block>
+    </view>
+
+    <view class="save-bar">
+      <button class="save-btn" bindtap="save" loading="{{saving}}" disabled="{{saving}}">
+        {{saving ? '保存中...' : '保存'}}
+      </button>
+    </view>
+  </block>
+</view>

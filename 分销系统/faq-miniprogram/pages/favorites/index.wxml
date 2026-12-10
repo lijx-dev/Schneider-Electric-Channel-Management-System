@@ -1,0 +1,80 @@
+<view class="fav-page">
+  <view class="fav-hero">
+    <view class="hero-copy">
+      <text class="hero-title">{{isGroupView ? groupName : '收藏与共享'}}</text>
+      <text class="hero-subtitle">{{isGroupView ? '组内成员共享的内容' : '收藏文字、设置标签、按权限共享'}}</text>
+    </view>
+    <view wx:if="{{!isGroupView}}" class="hero-action" bindtap="goToGroups">共享小组</view>
+  </view>
+
+  <view wx:if="{{!isGroupView}}" class="scope-tabs">
+    <view class="scope-tab {{scope === 'all' ? 'active' : ''}}" data-scope="all" bindtap="switchScope">全部</view>
+    <view class="scope-tab {{scope === 'mine' ? 'active' : ''}}" data-scope="mine" bindtap="switchScope">我的收藏</view>
+    <view class="scope-tab {{scope === 'shared' ? 'active' : ''}}" data-scope="shared" bindtap="switchScope">共享给我</view>
+  </view>
+
+  <view class="search-card">
+    <text class="search-icon">⌕</text>
+    <input
+      class="search-input"
+      value="{{keyword}}"
+      placeholder="搜索文字内容或标签"
+      confirm-type="search"
+      bindinput="onSearchInput"
+    />
+    <text wx:if="{{keyword}}" class="search-clear" bindtap="clearSearch">清除</text>
+  </view>
+
+  <scroll-view wx:if="{{tags.length && scope === 'mine'}}" class="tag-scroll" scroll-x enable-flex>
+    <view
+      class="tag-chip {{activeTagId === item.id ? 'active' : ''}}"
+      wx:for="{{tags}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="selectTag"
+    >
+      <text>{{item.name}}</text>
+      <text class="tag-count">{{item.item_count}}</text>
+    </view>
+  </scroll-view>
+
+  <view wx:if="{{loading}}" class="state-card">
+    <text class="state-title">加载中...</text>
+  </view>
+
+  <view wx:elif="{{!items.length}}" class="state-card">
+    <text class="state-title">暂无内容</text>
+    <text class="state-copy">{{keyword ? '换个关键词再试试' : '点击右下角新建第一条收藏'}}</text>
+  </view>
+
+  <view wx:else class="fav-list">
+    <view
+      class="fav-card"
+      wx:for="{{items}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="goToDetail"
+    >
+      <view class="card-head">
+        <view class="owner-line">
+          <text class="owner-name">{{item.is_owner ? '我' : item.ownerName}}</text>
+          <text wx:if="{{!item.is_owner}}" class="shared-badge">共享</text>
+        </view>
+        <text class="card-time">{{item.updatedAtText}}</text>
+      </view>
+      <text class="card-content">{{item.preview}}</text>
+      <view wx:if="{{item.tagNames.length}}" class="card-tags">
+        <text class="mini-tag" wx:for="{{item.tagNames}}" wx:for-item="tagName" wx:key="*this">{{tagName}}</text>
+      </view>
+      <view class="card-foot">
+        <text class="card-meta">{{item.shareText}}</text>
+        <text class="card-arrow">查看 ></text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="load-more">加载更多...</view>
+  <view wx:if="{{!loading && items.length && !hasMore}}" class="load-more">没有更多了</view>
+
+  <view class="fab" bindtap="goToCreate">＋</view>
+</view>

@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     RATE_LIMIT_LOGIN: int = 300
     RATE_LIMIT_LOGIN_PHONE: int = 200
 
+    # 收藏与共享：保存文字前是否调用微信 msgSecCheck
+    FAVORITES_CONTENT_CHECK_ENABLED: bool = True
+
     ADMIN_USERNAME: Optional[str] = None
     ADMIN_PASSWORD: Optional[str] = None
     ADMIN_SECRET_KEY: Optional[str] = None

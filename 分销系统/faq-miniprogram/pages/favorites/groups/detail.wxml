@@ -1,0 +1,70 @@
+<view class="group-detail-page">
+  <view wx:if="{{loading}}" class="state-card">加载中...</view>
+
+  <view wx:elif="{{error}}" class="state-card">
+    <text class="state-title">{{error}}</text>
+    <text class="state-copy">你可能已被移出小组，或小组已解散。</text>
+    <view class="back-btn" bindtap="goBack">返回</view>
+  </view>
+
+  <block wx:else>
+    <view class="group-hero">
+      <view class="group-head">
+        <view class="group-copy">
+          <text class="group-name">{{group.name}}</text>
+          <text class="group-meta">组长：{{group.owner.name}} · {{group.member_count}} 位成员 · {{group.item_count}} 条共享内容</text>
+        </view>
+        <text class="role-badge {{isOwner ? 'owner' : ''}}">{{isOwner ? '组长' : '成员'}}</text>
+      </view>
+
+      <view class="hero-actions">
+        <view class="hero-btn primary" bindtap="goToContent">查看组内共享内容</view>
+        <view wx:if="{{isOwner}}" class="hero-btn" bindtap="renameGroup">修改组名</view>
+        <view wx:if="{{isOwner}}" class="hero-btn danger" bindtap="dissolveGroup">解散</view>
+        <view wx:if="{{!isOwner}}" class="hero-btn danger" bindtap="leaveGroup">退出小组</view>
+      </view>
+    </view>
+
+    <view class="member-card">
+      <view class="member-head">
+        <text class="section-title">成员（{{members.length}}）</text>
+        <view wx:if="{{isOwner}}" class="add-member" bindtap="addMember">＋ 添加成员</view>
+      </view>
+
+      <view class="member-row" wx:for="{{members}}" wx:key="user_id">
+        <view class="avatar">{{item.initial}}</view>
+        <view class="member-copy">
+          <view class="member-name-line">
+            <text class="member-name">{{item.name}}</text>
+            <text wx:if="{{item.isSelf}}" class="self-badge">我</text>
+            <text wx:if="{{item.isGroupOwner}}" class="owner-badge">组长</text>
+          </view>
+          <text class="member-meta">{{item.company || '未填写公司'}}{{item.phone ? ' · ' + item.phone : ''}}</text>
+        </view>
+        <view class="member-actions">
+          <view
+            wx:if="{{item.canTransfer}}"
+            class="mini-btn"
+            data-id="{{item.user_id}}"
+            data-name="{{item.name}}"
+            bindtap="transferOwner"
+          >转让组长</view>
+          <view
+            wx:if="{{item.canRemove}}"
+            class="mini-btn danger"
+            data-id="{{item.user_id}}"
+            data-name="{{item.name}}"
+            bindtap="removeMember"
+          >移除</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="notice-card">
+      <text class="notice-title">共享规则</text>
+      <text class="notice-line">· 组内成员可以查看、搜索和复制彼此共享的内容。</text>
+      <text class="notice-line">· 只有内容创建者可以编辑或删除；取消共享后成员立即无法访问。</text>
+      <text class="notice-line">· 移除成员时，该成员共享给本组的内容会一并撤销。</text>
+    </view>
+  </block>
+</view>

@@ -136,6 +136,15 @@ Page({
     wx.navigateTo({ url: '/pages/reward-record/index' });
   },
 
+  goToFavorites() {
+    if (this.data.isGuestMode) {
+      wx.navigateTo({ url: '/pages/login/login' });
+      return;
+    }
+
+    wx.navigateTo({ url: '/pages/favorites/index' });
+  },
+
   goToHelpCenter() {
     wx.navigateTo({ url: '/pages/help-center/index' });
   },

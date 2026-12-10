@@ -14,6 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.core.security import create_access_token
 from app.db.base import Base
 from app.db.session import get_db
+from app.models.favorite import (  # noqa: F401
+    FavoriteGroup,
+    FavoriteGroupMember,
+    FavoriteItem,
+    FavoriteItemTag,
+    FavoriteShare,
+    FavoriteTag,
+)
 from app.models.energy import EnergyRedemptionRecord, EnergyTransaction  # noqa: F401
 from app.models.lottery import LotteryDraw, LotteryWinner  # noqa: F401
 from app.main import app

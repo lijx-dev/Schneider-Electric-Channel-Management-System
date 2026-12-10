@@ -1,0 +1,268 @@
+.fav-page {
+  min-height: 100vh;
+  padding: 28rpx 28rpx calc(150rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #f0fdf4 0%, #f7faf8 42%, #f5f7fa 100%);
+}
+
+.fav-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 8rpx 4rpx 22rpx;
+}
+
+.hero-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.hero-title {
+  display: block;
+  color: #0f172a;
+  font-size: 40rpx;
+  font-weight: 800;
+  line-height: 52rpx;
+}
+
+.hero-subtitle {
+  display: block;
+  margin-top: 6rpx;
+  color: #64748b;
+  font-size: 24rpx;
+  line-height: 34rpx;
+}
+
+.hero-action {
+  flex-shrink: 0;
+  padding: 14rpx 22rpx;
+  border-radius: 999rpx;
+  background: #00b050;
+  color: #ffffff;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.scope-tabs {
+  display: flex;
+  gap: 10rpx;
+  padding: 8rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  box-shadow: 0 8rpx 24rpx rgba(15, 23, 42, 0.05);
+}
+
+.scope-tab {
+  flex: 1;
+  height: 64rpx;
+  border-radius: 999rpx;
+  color: #64748b;
+  font-size: 24rpx;
+  font-weight: 600;
+  text-align: center;
+  line-height: 64rpx;
+}
+
+.scope-tab.active {
+  background: #00b050;
+  color: #ffffff;
+}
+
+.search-card {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 20rpx;
+  padding: 0 24rpx;
+  height: 76rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 10rpx 26rpx rgba(15, 23, 42, 0.06);
+}
+
+.search-icon {
+  color: #00b050;
+  font-size: 32rpx;
+  line-height: 1;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 76rpx;
+  color: #0f172a;
+  font-size: 26rpx;
+}
+
+.search-clear {
+  color: #94a3b8;
+  font-size: 23rpx;
+}
+
+.tag-scroll {
+  margin-top: 18rpx;
+  white-space: nowrap;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-right: 12rpx;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  color: #475569;
+  font-size: 23rpx;
+  box-shadow: 0 6rpx 16rpx rgba(15, 23, 42, 0.05);
+}
+
+.tag-chip.active {
+  background: #ecfdf5;
+  color: #00b050;
+  font-weight: 700;
+}
+
+.tag-count {
+  color: #94a3b8;
+  font-size: 20rpx;
+}
+
+.state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 24rpx;
+  padding: 76rpx 32rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 10rpx 26rpx rgba(15, 23, 42, 0.06);
+}
+
+.state-title {
+  color: #0f172a;
+  font-size: 30rpx;
+  font-weight: 700;
+}
+
+.state-copy {
+  margin-top: 14rpx;
+  color: #64748b;
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.fav-list {
+  margin-top: 20rpx;
+}
+
+.fav-card {
+  margin-bottom: 20rpx;
+  padding: 26rpx 28rpx;
+  border-radius: 28rpx;
+  background: #ffffff;
+  box-shadow: 0 10rpx 26rpx rgba(15, 23, 42, 0.06);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.owner-line {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  min-width: 0;
+}
+
+.owner-name {
+  color: #0f172a;
+  font-size: 26rpx;
+  font-weight: 700;
+}
+
+.shared-badge {
+  padding: 4rpx 10rpx;
+  border-radius: 8rpx;
+  background: #ecfdf5;
+  color: #00b050;
+  font-size: 19rpx;
+}
+
+.card-time {
+  flex-shrink: 0;
+  color: #94a3b8;
+  font-size: 21rpx;
+}
+
+.card-content {
+  display: block;
+  margin-top: 16rpx;
+  color: #334155;
+  font-size: 27rpx;
+  line-height: 40rpx;
+  word-break: break-all;
+}
+
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 16rpx;
+}
+
+.mini-tag {
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 21rpx;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #f1f5f9;
+}
+
+.card-meta {
+  color: #94a3b8;
+  font-size: 21rpx;
+}
+
+.card-arrow {
+  color: #00b050;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.load-more {
+  padding: 20rpx 0;
+  color: #94a3b8;
+  font-size: 23rpx;
+  text-align: center;
+}
+
+.fab {
+  position: fixed;
+  right: 40rpx;
+  bottom: calc(60rpx + env(safe-area-inset-bottom));
+  width: 104rpx;
+  height: 104rpx;
+  border-radius: 52rpx;
+  background: #00b050;
+  color: #ffffff;
+  font-size: 52rpx;
+  font-weight: 300;
+  line-height: 104rpx;
+  text-align: center;
+  box-shadow: 0 14rpx 32rpx rgba(0, 176, 80, 0.35);
+  z-index: 10;
+}

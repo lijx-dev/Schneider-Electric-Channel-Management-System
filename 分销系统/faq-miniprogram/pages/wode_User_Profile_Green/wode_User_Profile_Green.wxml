@@ -80,6 +80,16 @@
           </view>
           <text class="arrow-icon">></text>
         </view>
+        <view class="flex-row justify-between items-center group_7" bindtap="goToFavorites">
+          <view class="flex-row items-center">
+            <image
+              class="shrink-0 image_4"
+              src="../../图标/学习记录小图标.png"
+            />
+            <text class="font_7 ml-17">收藏与共享</text>
+          </view>
+          <text class="arrow-icon">></text>
+        </view>
       </view>
     </view>
   </view>

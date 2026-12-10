@@ -1,5 +1,5 @@
 Page({
   data: {
-    updatedAt: '2026-04-28'
+    updatedAt: '2026-12-09'
   }
 });

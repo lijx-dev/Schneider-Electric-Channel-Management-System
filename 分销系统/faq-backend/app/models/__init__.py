@@ -1,4 +1,12 @@
 # Models package
+from app.models.favorite import (
+    FavoriteGroup,
+    FavoriteGroupMember,
+    FavoriteItem,
+    FavoriteItemTag,
+    FavoriteShare,
+    FavoriteTag,
+)
 from app.models.guide import ProductGuideAsset, ProductGuideNode
 from app.models.certificate import CertificateRecord
 from app.models.energy_product import EnergyProduct
@@ -24,6 +32,12 @@ from app.models.subscription import SubscriptionAuth
 
 __all__ = [
     "CertificateRecord",
+    "FavoriteGroup",
+    "FavoriteGroupMember",
+    "FavoriteItem",
+    "FavoriteItemTag",
+    "FavoriteShare",
+    "FavoriteTag",
     "EnergyProduct",
     "EnergyRedemptionRecord",
     "EnergyTransaction",
