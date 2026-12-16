@@ -385,31 +385,45 @@ async def calculate_quarterly_award(
         return []
 
     # 3. 按动态标准计算得分
-    scored = []
+    # 获奖人优先取 content_json.target_user_id（经理代他人申报），缺省为申报人本人
+    scored: list[tuple[RecognitionSubmission, int, str]] = []
     for sub in submissions:
         try:
             content = json.loads(sub.content_json) if isinstance(sub.content_json, str) else sub.content_json
         except (json.JSONDecodeError, AttributeError):
             content = {}
+        if not isinstance(content, dict):
+            content = {}
         score, _items = score_quarterly_content(content, criteria, sub.review_score, custom_points)
-        scored.append((sub, score))
+        target_id = str(content.get("target_user_id") or "").strip() or sub.applicant_id
+        scored.append((sub, score, target_id))
 
-    # 4. 排序取前N名
-    scored.sort(key=lambda x: x[1], reverse=True)
-    winners = scored[:max_winners]
+    # 4. 同一获奖人被重复申报时合并，取最高分（同分取提交更早的），
+    #    避免一人依靠多条申报占据多个获奖名额
+    best_by_user: dict[str, tuple[RecognitionSubmission, int, str]] = {}
+    for item in scored:
+        sub, score, target_id = item
+        current = best_by_user.get(target_id)
+        if current is None or score > current[1] or (score == current[1] and sub.id < current[0].id):
+            best_by_user[target_id] = item
 
-    user_ids = [s.applicant_id for s, _ in winners]
+    ranked = sorted(best_by_user.values(), key=lambda x: (-x[1], x[0].id))
+    winners = ranked[:max_winners]
+
+    user_ids = [target_id for _, _, target_id in winners]
     names = await _get_user_names(db, user_ids)
 
     results = []
-    for rank, (sub, score) in enumerate(winners, 1):
+    for rank, (sub, score, target_id) in enumerate(winners, 1):
         results.append({
-            "user_id": sub.applicant_id,
-            "user_name": names.get(sub.applicant_id, sub.applicant_id),
+            "user_id": target_id,
+            "user_name": names.get(target_id, target_id),
             "rank": rank,
             "score": score,
             "points": points,
             "submission_id": sub.id,
+            "applicant_id": sub.applicant_id,
+            "is_proxy": sub.applicant_id != target_id,
         })
     return results
 

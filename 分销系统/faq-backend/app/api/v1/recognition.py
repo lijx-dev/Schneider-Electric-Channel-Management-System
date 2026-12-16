@@ -96,6 +96,43 @@ async def _get_user_name(db: AsyncSession, user_id: str) -> str:
     return name or user_id
 
 
+async def _get_recognition_role(db: AsyncSession, user_id: str) -> Optional[str]:
+    result = await db.execute(select(User.recognition_role).where(User.id == user_id))
+    return result.scalar_one_or_none()
+
+
+async def _validate_quarterly_target(
+    db: AsyncSession, operator_id: str, content
+) -> tuple[bool, str]:
+    """校验季度申报的「申报对象」（经理代他人申报时生效）.
+
+    content_json.target_user_id 存在即代表代报：只允许经理操作，
+    且被申报人必须是专员（季度奖与年度之星均只在专员范围内评选）。
+    返回 (是否通过, 错误提示)。
+    """
+    if not isinstance(content, dict):
+        return True, ""
+
+    target_id = str(content.get("target_user_id") or "").strip()
+    if not target_id:
+        return True, ""
+
+    # 申报对象就是本人：等价于普通自报，不做代报限制
+    if target_id == operator_id:
+        return True, ""
+
+    operator_role = await _get_recognition_role(db, operator_id)
+    if operator_role != "manager":
+        return False, "仅经理可代他人申报"
+
+    target_role = await _get_recognition_role(db, target_id)
+    if target_role is None:
+        return False, "未找到申报对象，请从列表中选择"
+    if target_role != "specialist":
+        return False, "季度奖项仅可代专员申报"
+    return True, ""
+
+
 async def _build_submission_response(db: AsyncSession, sub: RecognitionSubmission) -> dict:
     try:
         content = json.loads(sub.content_json) if isinstance(sub.content_json, str) else sub.content_json
@@ -104,13 +141,22 @@ async def _build_submission_response(db: AsyncSession, sub: RecognitionSubmissio
 
     # 微光提名的被提名人存的是 user_id，后台展示时解析成姓名
     nominee_name = None
-    if sub.submission_type == "nomination" and isinstance(content, dict):
-        nominee_id = str(content.get("nominee_id") or "").strip()
-        if nominee_id:
-            resolved, _unresolved = await resolve_nominee_user_ids(db, [nominee_id])
-            target_id = resolved.get(nominee_id)
-            if target_id:
-                nominee_name = await _get_user_name(db, target_id)
+    # 季度奖项的申报对象（经理代报时为被申报人，否则视为本人）
+    target_user_id = None
+    target_name = None
+    if isinstance(content, dict):
+        if sub.submission_type == "nomination":
+            nominee_id = str(content.get("nominee_id") or "").strip()
+            if nominee_id:
+                resolved, _unresolved = await resolve_nominee_user_ids(db, [nominee_id])
+                resolved_id = resolved.get(nominee_id)
+                if resolved_id:
+                    nominee_name = await _get_user_name(db, resolved_id)
+        else:
+            raw_target = str(content.get("target_user_id") or "").strip()
+            if raw_target:
+                target_user_id = raw_target
+                target_name = await _get_user_name(db, raw_target)
 
     return {
         "id": sub.id,
@@ -119,6 +165,9 @@ async def _build_submission_response(db: AsyncSession, sub: RecognitionSubmissio
         "submission_type": sub.submission_type,
         "content_json": content,
         "nominee_name": nominee_name,
+        "target_user_id": target_user_id,
+        "target_name": target_name,
+        "is_proxy": bool(target_user_id and target_user_id != sub.applicant_id),
         "attachments": sub.attachments,
         "status": sub.status,
         "reviewed_by": sub.reviewed_by,
@@ -188,6 +237,12 @@ async def create_submission(
         if target_id == user_id:
             return {"code": 1, "message": "不可提名自己"}
 
+    # 季度奖项：经理可代专员申报，申报对象存在 content_json.target_user_id
+    if body.submission_type in QUARTERLY_AWARD_TYPES:
+        ok, message = await _validate_quarterly_target(db, user_id, body.content_json)
+        if not ok:
+            return {"code": 1, "message": message}
+
     sub = RecognitionSubmission(
         applicant_id=user_id,
         submission_type=body.submission_type,
@@ -228,6 +283,11 @@ async def update_submission(
         return {"code": 1, "message": "仅草稿状态可修改"}
 
     if body.content_json is not None:
+        # 季度奖项同样校验申报对象，避免改稿时绕过代报限制
+        if sub.submission_type in QUARTERLY_AWARD_TYPES:
+            ok, message = await _validate_quarterly_target(db, user_id, body.content_json)
+            if not ok:
+                return {"code": 1, "message": message}
         sub.content_json = json.dumps(body.content_json, ensure_ascii=False)
     if body.attachments is not None:
         sub.attachments = body.attachments
@@ -1693,13 +1753,20 @@ async def export_submissions(
             contents.append({})
 
     nominee_ids = set()
+    target_ids = set()
     for content in contents:
         if isinstance(content, dict):
             nominee_id = str(content.get("nominee_id") or "").strip()
             if nominee_id:
                 nominee_ids.add(nominee_id)
+            target_id = str(content.get("target_user_id") or "").strip()
+            if target_id:
+                target_ids.add(target_id)
 
-    names = await _get_user_names(db, list(user_ids | nominee_ids | {s.reviewed_by for s in submissions if s.reviewed_by}))
+    names = await _get_user_names(
+        db,
+        list(user_ids | nominee_ids | target_ids | {s.reviewed_by for s in submissions if s.reviewed_by}),
+    )
 
     types = {s.submission_type for s in submissions}
     item_names: dict[str, dict] = {}
@@ -1714,21 +1781,28 @@ async def export_submissions(
     sheet = workbook.active
     sheet.title = "申报记录"
     sheet.append([
-        "申报ID", "申报人", "申报类型", "被提名人", "状态",
+        "申报ID", "申报人", "申报对象", "申报类型", "被提名人", "状态",
         "季度", "年度", "申报月份", "审核人", "审核时间", "审核评分", "审核意见",
         "申报内容", "提交时间",
     ])
 
     for sub, content in zip(submissions, contents):
         nominee_text = ""
+        target_text = ""
         if isinstance(content, dict):
             nominee_id = str(content.get("nominee_id") or "").strip()
             if nominee_id:
                 nominee_text = f"{names.get(nominee_id, nominee_id)}（{nominee_id}）"
+            target_id = str(content.get("target_user_id") or "").strip()
+            if target_id:
+                target_text = names.get(target_id, target_id)
+                if target_id != sub.applicant_id:
+                    target_text += "（代报）"
 
         sheet.append([
             sub.id,
             names.get(sub.applicant_id, sub.applicant_id),
+            target_text,
             SUBMISSION_TYPE_MAP.get(sub.submission_type, sub.submission_type),
             nominee_text,
             SUBMISSION_STATUS_LABELS.get(sub.status, sub.status),

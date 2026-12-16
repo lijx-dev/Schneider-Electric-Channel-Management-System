@@ -33,6 +33,13 @@
 
     <!-- 预定义选项表单 -->
     <block wx:else>
+      <view wx:if="{{canProxy}}" class="form-section">
+        <text class="section-title">为谁申报</text>
+        <picker mode="selector" range="{{targetList}}" range-key="real_name" value="{{targetIndex}}" bindchange="onTargetChange">
+          <view class="picker-value">{{targetList[targetIndex].real_name || '本人'}}</view>
+        </picker>
+        <text class="section-help">经理可代专员申报，获奖记录与积分归被申报人</text>
+      </view>
       <view wx:for="{{predefinedItems}}" wx:key="item_key" class="form-section">
         <text class="section-title">{{item.item_name}}</text>
         <text wx:if="{{item.item_help_text}}" class="section-help">{{item.item_help_text}}</text>

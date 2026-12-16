@@ -1,10 +1,18 @@
 const app = getApp();
 
+// 季度奖项：经理可代专员申报
+const QUARTERLY_TYPES = ['order_guardian', 'distributor_pioneer', 'distributor_mentor', 'efficiency_innovator'];
+
 Page({
   data: {
     submissionType: '',
     typeName: '',
     isNomination: false,
+    // 经理代他人申报（仅季度奖项）
+    canProxy: false,
+    targetList: [],
+    targetIndex: 0,
+    targetId: '',
     loading: true,
     // 预定义项
     predefinedItems: [],
@@ -30,14 +38,47 @@ Page({
       order_guardian: '报备秩序卫士',
       distributor_pioneer: '分销商支持先锋',
       distributor_mentor: '分销商成长伯乐',
-      efficiency_innovator: '效率提升创新'
+      efficiency_innovator: '效能提升创新者'
     };
+    const isNomination = type === 'nomination';
+    const recognitionRole = (app.globalData.userInfo && app.globalData.userInfo.recognition_role) || '';
+    // 仅经理可代他人申报季度奖项
+    const canProxy = recognitionRole === 'manager' && QUARTERLY_TYPES.indexOf(type) !== -1;
     this.setData({
       submissionType: type,
       typeName: typeNames[type] || type,
-      isNomination: type === 'nomination'
+      isNomination,
+      canProxy
     });
+    if (canProxy) {
+      this.loadProxyTargets();
+    }
     this.loadFormConfig(type);
+  },
+
+  // 经理代报：加载可代申报的专员列表（首项固定为「本人」）
+  async loadProxyTargets() {
+    try {
+      const list = await app.request({ url: '/api/recognition/nominees' });
+      const specialists = (list || []).filter(u => u.recognition_role === 'specialist');
+      this.setData({
+        targetList: [{ id: '', real_name: '本人' }].concat(specialists),
+        targetIndex: 0,
+        targetId: ''
+      });
+    } catch (err) {
+      console.error('Load proxy targets error:', err);
+      this.setData({ targetList: [{ id: '', real_name: '本人' }], targetIndex: 0, targetId: '' });
+    }
+  },
+
+  onTargetChange(e) {
+    const index = Number(e.detail.value);
+    const item = this.data.targetList[index];
+    this.setData({
+      targetIndex: index,
+      targetId: item ? item.id : ''
+    });
   },
 
   async loadFormConfig(type) {
@@ -189,10 +230,15 @@ Page({
     this.data.predefinedItems.forEach(item => {
       predefined[item.item_key] = this.data.predefinedValues[item.item_key];
     });
-    return {
+    const content = {
       predefined,
       custom: this.data.customItems.filter(c => c.name || c.description)
     };
+    // 经理代他人申报：写入申报对象，评选时获奖人取该字段
+    if (this.data.targetId) {
+      content.target_user_id = this.data.targetId;
+    }
+    return content;
   },
 
   // 提交

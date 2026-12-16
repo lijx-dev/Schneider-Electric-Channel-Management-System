@@ -633,7 +633,7 @@
     recEl('recSubmissionsBody').innerHTML = recState.submissions.map(function(s) {
       return '<tr>' +
         '<td>' + escapeHtml(s.id) + '</td>' +
-        '<td>' + escapeHtml(s.applicant_name) + '</td>' +
+        '<td>' + escapeHtml(s.applicant_name) + (s.is_proxy ? ' <span class="pill">代报</span>' : '') + '</td>' +
         '<td><span class="pill">' + escapeHtml(recSubTypeLabel(s.submission_type)) + '</span></td>' +
         '<td>' + recStatusLabel(s.status) + '</td>' +
         '<td>' + escapeHtml(formatDateTime(s.created_at)) + '</td>' +
@@ -662,6 +662,9 @@
     if (typeof content === 'string') { try { content = JSON.parse(content); } catch(e) {} }
     var html = '<div class="rec-detail-grid">' +
       '<div><strong>申报人：</strong>' + escapeHtml(s.applicant_name) + '</div>' +
+      (s.is_proxy
+        ? '<div><strong>申报对象：</strong>' + escapeHtml(s.target_name || s.target_user_id || '-') + '（代报）</div>'
+        : '') +
       '<div><strong>类型：</strong>' + escapeHtml(recSubTypeLabel(s.submission_type)) + '</div>' +
       '<div><strong>状态：</strong>' + recStatusLabel(s.status) + '</div>' +
       '<div><strong>提交时间：</strong>' + escapeHtml(formatDateTime(s.created_at)) + '</div>' +
