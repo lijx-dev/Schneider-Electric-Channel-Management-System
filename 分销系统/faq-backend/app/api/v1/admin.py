@@ -1538,6 +1538,7 @@ async def export_admin_redemption_orders(
         "地区",
         "地址",
         "备注",
+        "汇总",
     ]
     rows = [
         [
@@ -1557,6 +1558,17 @@ async def export_admin_redemption_orders(
             item["receiver_region"],
             item["receiver_address"],
             item["receiver_note"],
+            # 汇总收货信息：物流/打单系统可整段粘贴自动识别，避免逐栏复制
+            "，".join(
+                part
+                for part in (
+                    _clean(item["receiver_name"]),
+                    _clean(item["receiver_phone"]),
+                    _clean(item["receiver_region"]),
+                    _clean(item["receiver_address"]),
+                )
+                if part
+            ),
         ]
         for item in orders
     ]
