@@ -147,6 +147,102 @@
   font-weight: 600;
 }
 
+.member-search-panel {
+  margin-top: 18rpx;
+  padding: 18rpx;
+  border-radius: 20rpx;
+  background: #f8fafc;
+}
+
+.member-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.member-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 68rpx;
+  padding: 0 18rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 24rpx;
+}
+
+.member-search-btn {
+  flex-shrink: 0;
+  padding: 0 24rpx;
+  height: 68rpx;
+  border-radius: 16rpx;
+  background: #00b050;
+  color: #ffffff;
+  font-size: 23rpx;
+  font-weight: 600;
+  line-height: 68rpx;
+}
+
+.candidate-list {
+  margin-top: 12rpx;
+}
+
+.candidate-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #e2e8f0;
+}
+
+.candidate-row:last-child {
+  border-bottom: none;
+}
+
+.candidate-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.candidate-name {
+  display: block;
+  color: #0f172a;
+  font-size: 25rpx;
+  font-weight: 700;
+}
+
+.candidate-meta {
+  display: block;
+  margin-top: 4rpx;
+  color: #94a3b8;
+  font-size: 21rpx;
+}
+
+.candidate-add {
+  flex-shrink: 0;
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  background: #e8f8ef;
+  color: #00b050;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.candidate-empty {
+  margin-top: 16rpx;
+  color: #94a3b8;
+  font-size: 22rpx;
+  text-align: center;
+}
+
+.member-search-hint {
+  display: block;
+  margin-top: 12rpx;
+  color: #94a3b8;
+  font-size: 20rpx;
+  line-height: 30rpx;
+}
+
 .member-row {
   display: flex;
   align-items: center;

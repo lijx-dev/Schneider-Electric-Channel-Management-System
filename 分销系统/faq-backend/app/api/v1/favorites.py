@@ -36,6 +36,7 @@ from app.services.favorites import (
     remove_group_member,
     rename_group,
     replace_favorite_shares,
+    search_member_candidates,
     transfer_group_owner,
     update_favorite,
 )
@@ -219,6 +220,20 @@ async def create_favorite_group_api(
     return {"code": 0, "data": data}
 
 
+@router.get("/favorite-groups/{group_id}/member-candidates")
+async def search_favorite_group_member_candidates_api(
+    group_id: int,
+    keyword: str = Query("", max_length=30),
+    db: AsyncSession = Depends(get_db),
+    current_user_id: str = Depends(get_current_user_id),
+) -> dict:
+    enforce_rate_limit(
+        "favorites_member_search", current_user_id, limit=60, window_seconds=60
+    )
+    items = await search_member_candidates(db, group_id, current_user_id, keyword)
+    return {"code": 0, "data": {"items": items}}
+
+
 @router.get("/favorite-groups/{group_id}")
 async def get_favorite_group_api(
     group_id: int,
@@ -263,7 +278,9 @@ async def add_favorite_group_member_api(
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
     enforce_rate_limit("favorites_member", current_user_id, limit=20, window_seconds=60)
-    result = await add_group_member(db, group_id, current_user_id, body.phone)
+    result = await add_group_member(
+        db, group_id, current_user_id, phone=body.phone, user_id=body.user_id
+    )
     await db.commit()
     return {"code": 0, "data": result}
 

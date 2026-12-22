@@ -8,7 +8,13 @@ Page({
     group: null,
     members: [],
     myRole: 'member',
-    isOwner: false
+    isOwner: false,
+    showAddMember: false,
+    memberKeyword: '',
+    memberSearching: false,
+    memberSearched: false,
+    memberCandidates: [],
+    addingMemberId: ''
   },
 
   onLoad(options) {
@@ -111,40 +117,77 @@ Page({
     });
   },
 
-  addMember() {
+  toggleAddMember() {
     if (!this.data.id) return;
-    wx.showModal({
-      title: '添加成员',
-      editable: true,
-      placeholderText: '请输入成员11位手机号',
-      confirmColor: '#00B050',
-      success: async (res) => {
-        if (!res.confirm) return;
-        const phone = String(res.content || '').replace(/\D/g, '');
-        if (phone.length !== 11) {
-          wx.showToast({ title: '请输入11位手机号', icon: 'none' });
-          return;
-        }
-        try {
-          const result = await app.request({
-            url: `/api/favorite-groups/${this.data.id}/members`,
-            method: 'POST',
-            data: { phone }
-          });
-          wx.showToast({
-            title: result && result.already_member ? '该用户已在小组中' : '已添加',
-            icon: 'success'
-          });
-          this.loadDetail();
-        } catch (err) {
-          console.error('Group member add error:', err);
-          wx.showToast({
-            title: (err && (err.detail || err.message)) || '添加失败',
-            icon: 'none'
-          });
-        }
-      }
+    this.setData({
+      showAddMember: !this.data.showAddMember,
+      memberKeyword: '',
+      memberCandidates: [],
+      memberSearched: false
     });
+  },
+
+  onMemberKeywordInput(e) {
+    this.setData({ memberKeyword: (e.detail && e.detail.value) || '' });
+  },
+
+  async searchMembers() {
+    const keyword = String(this.data.memberKeyword || '').trim();
+    if (!keyword) {
+      wx.showToast({ title: '请输入姓名', icon: 'none' });
+      return;
+    }
+    if (this.data.memberSearching || !this.data.id) return;
+
+    this.setData({ memberSearching: true });
+    try {
+      const res = await app.request({
+        url: `/api/favorite-groups/${this.data.id}/member-candidates?keyword=${encodeURIComponent(keyword)}`
+      });
+      const data = res && res.items ? res : (res && res.data) || {};
+      this.setData({
+        memberCandidates: data.items || [],
+        memberSearched: true,
+        memberSearching: false
+      });
+    } catch (err) {
+      console.error('Group member search error:', err);
+      this.setData({ memberSearching: false, memberSearched: true });
+      wx.showToast({ title: '搜索失败', icon: 'none' });
+    }
+  },
+
+  async addSearchedMember(e) {
+    const userId = e.currentTarget.dataset.id;
+    if (!userId || !this.data.id || this.data.addingMemberId) return;
+
+    this.setData({ addingMemberId: userId });
+    try {
+      const result = await app.request({
+        url: `/api/favorite-groups/${this.data.id}/members`,
+        method: 'POST',
+        data: { user_id: userId }
+      });
+      wx.showToast({
+        title: result && result.already_member ? '该用户已在小组中' : '已添加',
+        icon: 'success'
+      });
+      this.setData({
+        showAddMember: false,
+        memberKeyword: '',
+        memberCandidates: [],
+        memberSearched: false,
+        addingMemberId: ''
+      });
+      this.loadDetail();
+    } catch (err) {
+      console.error('Group member add error:', err);
+      this.setData({ addingMemberId: '' });
+      wx.showToast({
+        title: (err && (err.detail || err.message)) || '添加失败',
+        icon: 'none'
+      });
+    }
   },
 
   removeMember(e) {

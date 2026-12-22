@@ -498,3 +498,67 @@ async def test_content_security_blocks_risky_text(
     )
     assert response.status_code == 400
     assert "敏感" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_search_members_by_name_and_add(
+    client: AsyncClient,
+    test_db: async_sessionmaker[AsyncSession],
+):
+    a, a_token = await create_user(test_db, "fav-a7", "组长A", "13800000071")
+    b, b_token = await create_user(test_db, "fav-b7", "张三", "13800000072")
+    c, c_token = await create_user(test_db, "fav-c7", "李四", "13800000073")
+    d, _ = await create_user(test_db, "fav-d7", "张三丰", "13800000074")
+
+    group = await create_group(client, a_token, "姓名搜索组")
+    group_id = group["id"]
+
+    empty = await client.get(
+        f"/api/favorite-groups/{group_id}/member-candidates",
+        params={"keyword": ""},
+        headers=auth(a_token),
+    )
+    assert empty.status_code == 200
+    assert empty.json()["data"]["items"] == []
+
+    search = await client.get(
+        f"/api/favorite-groups/{group_id}/member-candidates",
+        params={"keyword": "张"},
+        headers=auth(a_token),
+    )
+    assert search.status_code == 200, search.text
+    items = search.json()["data"]["items"]
+    ids = {item["user_id"] for item in items}
+    assert ids == {b.id, d.id}
+    assert c.id not in ids
+    assert a.id not in ids
+    for item in items:
+        assert "openid" not in item
+        assert "****" in item["phone"]
+
+    # 非组长不能搜索成员
+    await add_member(client, a_token, group_id, c.phone)
+    denied = await client.get(
+        f"/api/favorite-groups/{group_id}/member-candidates",
+        params={"keyword": "张"},
+        headers=auth(c_token),
+    )
+    assert denied.status_code == 403
+
+    # 按姓名搜索结果中的 user_id 添加成员
+    added = await client.post(
+        f"/api/favorite-groups/{group_id}/members",
+        json={"user_id": b.id},
+        headers=auth(a_token),
+    )
+    assert added.status_code == 200, added.text
+    assert added.json()["data"]["already_member"] is False
+
+    # 已加入的成员不再出现在候选结果中
+    search_after = await client.get(
+        f"/api/favorite-groups/{group_id}/member-candidates",
+        params={"keyword": "张"},
+        headers=auth(a_token),
+    )
+    ids_after = {item["user_id"] for item in search_after.json()["data"]["items"]}
+    assert ids_after == {d.id}

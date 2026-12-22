@@ -28,7 +28,36 @@
     <view class="member-card">
       <view class="member-head">
         <text class="section-title">成员（{{members.length}}）</text>
-        <view wx:if="{{isOwner}}" class="add-member" bindtap="addMember">＋ 添加成员</view>
+        <view wx:if="{{isOwner}}" class="add-member" bindtap="toggleAddMember">{{showAddMember ? '收起' : '＋ 添加成员'}}</view>
+      </view>
+
+      <view wx:if="{{isOwner && showAddMember}}" class="member-search-panel">
+        <view class="member-search-row">
+          <input
+            class="member-search-input"
+            value="{{memberKeyword}}"
+            placeholder="输入姓名搜索同事"
+            confirm-type="search"
+            bindinput="onMemberKeywordInput"
+            bindconfirm="searchMembers"
+          />
+          <view class="member-search-btn" bindtap="searchMembers">{{memberSearching ? '搜索中' : '搜索'}}</view>
+        </view>
+        <view wx:if="{{memberCandidates.length}}" class="candidate-list">
+          <view class="candidate-row" wx:for="{{memberCandidates}}" wx:key="user_id">
+            <view class="candidate-copy">
+              <text class="candidate-name">{{item.name}}</text>
+              <text class="candidate-meta">{{item.company || '未填写公司'}}{{item.phone ? ' · ' + item.phone : ''}}</text>
+            </view>
+            <view
+              class="candidate-add"
+              data-id="{{item.user_id}}"
+              bindtap="addSearchedMember"
+            >{{addingMemberId === item.user_id ? '添加中' : '添加'}}</view>
+          </view>
+        </view>
+        <view wx:elif="{{memberSearched && !memberSearching}}" class="candidate-empty">没有找到匹配的同事</view>
+        <text class="member-search-hint">按姓名搜索，仅组长可添加成员。</text>
       </view>
 
       <view class="member-row" wx:for="{{members}}" wx:key="user_id">

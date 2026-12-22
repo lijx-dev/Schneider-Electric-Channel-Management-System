@@ -35,7 +35,8 @@ class GroupUpdate(BaseModel):
 
 
 class MemberAdd(BaseModel):
-    phone: str = Field(..., max_length=20, description="成员精确手机号")
+    phone: Optional[str] = Field(None, max_length=20, description="成员精确手机号")
+    user_id: Optional[str] = Field(None, max_length=36, description="按姓名搜索后选择的用户ID")
 
 
 class OwnerTransfer(BaseModel):

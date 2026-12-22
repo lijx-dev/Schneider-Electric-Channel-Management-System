@@ -828,15 +828,28 @@ async def dissolve_group(db: AsyncSession, group_id: int, me: str) -> None:
 
 
 async def add_group_member(
-    db: AsyncSession, group_id: int, me: str, phone: str
+    db: AsyncSession,
+    group_id: int,
+    me: str,
+    phone: Optional[str] = None,
+    user_id: Optional[str] = None,
 ) -> dict[str, Any]:
     group, _ = await require_group_owner(db, group_id, me)
-    normalized_phone = normalize_phone(phone)
-    target_user = (
-        await db.execute(select(User).where(User.phone == normalized_phone))
-    ).scalar_one_or_none()
-    if not target_user:
-        raise HTTPException(status_code=404, detail="手机号对应的用户不存在")
+
+    if user_id:
+        target_user = await db.get(User, user_id)
+        if not target_user:
+            raise HTTPException(status_code=404, detail="用户不存在")
+    elif phone:
+        normalized_phone = normalize_phone(phone)
+        target_user = (
+            await db.execute(select(User).where(User.phone == normalized_phone))
+        ).scalar_one_or_none()
+        if not target_user:
+            raise HTTPException(status_code=404, detail="手机号对应的用户不存在")
+    else:
+        raise HTTPException(status_code=400, detail="请提供用户ID或手机号")
+
     if target_user.id == group.owner_id:
         raise HTTPException(status_code=400, detail="该用户已经是组长")
 
@@ -849,6 +862,44 @@ async def add_group_member(
     )
     await db.flush()
     return {"already_member": False, "user_id": target_user.id}
+
+
+async def search_member_candidates(
+    db: AsyncSession, group_id: int, me: str, keyword: str
+) -> list[dict[str, Any]]:
+    """组长按姓名搜索可添加的成员，仅返回脱敏信息。"""
+    await require_group_owner(db, group_id, me)
+
+    kw = str(keyword or "").strip()
+    if not kw:
+        return []
+
+    pattern = f"%{escape_like(kw)}%"
+    member_ids = select(FavoriteGroupMember.user_id).where(
+        FavoriteGroupMember.group_id == group_id
+    )
+    stmt = (
+        select(User.id, User.real_name, User.nickname, User.company, User.phone)
+        .where(
+            or_(
+                User.real_name.like(pattern, escape="\\"),
+                User.nickname.like(pattern, escape="\\"),
+            ),
+            ~User.id.in_(member_ids),
+        )
+        .order_by(User.real_name.asc())
+        .limit(20)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [
+        {
+            "user_id": row.id,
+            "name": _display_name(row.real_name, row.nickname, row.id),
+            "company": row.company or "",
+            "phone": _mask_phone(row.phone),
+        }
+        for row in rows
+    ]
 
 
 async def remove_group_member(
