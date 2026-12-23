@@ -67,12 +67,12 @@
       <text class="lottery-notice-text">{{lotteryNotice.text}}</text>
     </view>
 
-    <!-- 销售评分提醒 -->
-    <view wx:if="{{recognitionRole === 'sales' && showRatingReminder}}" class="recognition-card rating-reminder-card" bindtap="goToSalesRating">
+    <!-- 销售评分进度：整月常驻，中性提示，可继续评分 -->
+    <view wx:if="{{recognitionRole === 'sales' && showRatingReminder}}" class="recognition-card rating-progress-card" bindtap="goToSalesRating">
       <view class="recognition-card-icon rating-icon">📋</view>
       <view class="recognition-card-info">
         <text class="recognition-card-title">销售对渠道专员满意度评分</text>
-        <text class="recognition-card-desc">请为渠道专员评分，您的反馈很重要</text>
+        <text class="recognition-card-desc">{{ratingCardDesc}}</text>
       </view>
       <text class="recognition-arrow">></text>
     </view>
@@ -310,6 +310,19 @@
         <view class="expire-actions">
           <view class="expire-btn expire-btn-ghost" bindtap="closeEnergyExpireNotice">知道了</view>
           <view class="expire-btn expire-btn-primary" bindtap="goToEnergyMallFromExpireNotice">去能量商城兑换</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 销售评分提醒弹窗：仅每月最后 3 个工作日、每天最多一次 -->
+    <view wx:if="{{ratingPopupVisible}}" class="conf-video-mask">
+      <view class="conf-video-dialog rating-dialog">
+        <view class="conf-video-title">销售评分提醒</view>
+        <view class="rating-dialog-text">评分窗口即将关闭，本月已评 <text class="rating-dialog-strong">{{ratingRatedCount}}/{{ratingTotalCount}}</text> 位渠道专员，请为有对接的专员打分。</view>
+        <view class="rating-dialog-text">您的反馈会用于渠道专员的认可计划，请尽快完成剩余评分。</view>
+        <view class="rating-dialog-actions">
+          <view class="rating-dialog-btn rating-dialog-btn-ghost" bindtap="closeRatingPopup">稍后再评</view>
+          <view class="rating-dialog-btn rating-dialog-btn-primary" bindtap="goToSalesRatingFromPopup">去评分</view>
         </view>
       </view>
     </view>

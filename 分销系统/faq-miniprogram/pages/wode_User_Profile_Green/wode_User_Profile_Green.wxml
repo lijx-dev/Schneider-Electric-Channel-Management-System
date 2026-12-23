@@ -136,6 +136,7 @@
               src="../../图标/兑换记录小图标.png"
             />
             <text class="font_7 ml-17">销售评分</text>
+            <view wx:if="{{salesRatingBadge}}" class="rating-entry-badge"></view>
           </view>
           <text class="arrow-icon">></text>
         </view>

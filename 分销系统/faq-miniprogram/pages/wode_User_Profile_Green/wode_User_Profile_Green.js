@@ -8,7 +8,9 @@ Page({
     profileCompany: '',
     level: 1,
     redeemCount: 0,
-    recognitionRole: 'distributor'
+    recognitionRole: 'distributor',
+    // 销售评分入口红点：有未评对象时显示
+    salesRatingBadge: false
   },
 
   onLoad() {
@@ -45,7 +47,8 @@ Page({
       profileCompany: '登录后完善个人资料',
       level: 1,
       redeemCount: 0,
-      recognitionRole: 'distributor'
+      recognitionRole: 'distributor',
+      salesRatingBadge: false
     });
   },
 
@@ -93,10 +96,30 @@ Page({
         redeemCount: Number(normalizedUserData.redemption_count) || 0,
         recognitionRole: res.recognition_role || 'distributor'
       });
+
+      if ((res.recognition_role || 'distributor') === 'sales') {
+        this.loadSalesRatingProgress();
+      }
     } catch (err) {
       console.error('Profile load error:', err);
     } finally {
       this._isLoadingUserData = false;
+    }
+  },
+
+  // 销售评分红点：本月提交过至少 1 条评分即算完成，红点消失
+  async loadSalesRatingProgress() {
+    try {
+      const result = await app.request({
+        url: '/api/recognition/surveys/status',
+        retryCount: 0
+      });
+      const totalCount = Math.max(0, Number(result && result.total_count) || 0);
+      const ratedCount = Math.max(0, Number(result && result.rated_count) || 0);
+      this.setData({ salesRatingBadge: totalCount > 0 && ratedCount < 1 });
+    } catch (err) {
+      console.warn('Sales rating progress load failed:', err);
+      this.setData({ salesRatingBadge: false });
     }
   },
 

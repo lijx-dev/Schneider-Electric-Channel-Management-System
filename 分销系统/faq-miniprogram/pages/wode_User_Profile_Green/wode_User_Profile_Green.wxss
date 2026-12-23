@@ -395,6 +395,13 @@
   font-weight: 700;
   line-height: 1;
 }
+.rating-entry-badge {
+  width: 14rpx;
+  height: 14rpx;
+  margin-left: 12rpx;
+  border-radius: 50%;
+  background: #ff4d4f;
+}
 .text_15 {
   line-height: 28.02rpx;
 }

@@ -559,13 +559,12 @@
   box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
 }
 
-.rating-reminder-card {
+/* 销售评分进度卡：中性样式，不再用蓝底高亮强调；标题与其他卡片一致 */
+.rating-progress-card {
   display: flex;
   flex-direction: row;
   align-items: center;
   margin-top: 30rpx;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 2rpx solid #bfdbfe;
 }
 
 .recognition-card-icon {
@@ -580,7 +579,7 @@
 }
 
 .rating-icon {
-  background: #dbeafe;
+  background: #f1f5f9;
 }
 
 .recognition-card-info {
@@ -593,6 +592,11 @@
   font-weight: 600;
   color: #1e40af;
   display: block;
+}
+
+.rating-progress-card .recognition-card-title {
+  color: #334155;
+  font-weight: 500;
 }
 
 .recognition-card-desc {
@@ -829,4 +833,49 @@
 .expire-btn-primary {
   color: #ffffff;
   background: #FA8C16;
+}
+
+/* ===== 销售评分提醒弹窗 ===== */
+.rating-dialog {
+  width: 620rpx;
+}
+
+.rating-dialog-text {
+  margin-top: 24rpx;
+  font-size: 27rpx;
+  line-height: 44rpx;
+  color: #333333;
+  text-align: left;
+}
+
+.rating-dialog-strong {
+  color: #00B050;
+  font-weight: 700;
+}
+
+.rating-dialog-actions {
+  display: flex;
+  margin-top: 40rpx;
+}
+
+.rating-dialog-btn {
+  flex: 1;
+  height: 80rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+}
+
+.rating-dialog-btn-ghost {
+  margin-right: 20rpx;
+  color: #666666;
+  background: #F2F3F5;
+}
+
+.rating-dialog-btn-primary {
+  color: #ffffff;
+  background: #00B050;
 }

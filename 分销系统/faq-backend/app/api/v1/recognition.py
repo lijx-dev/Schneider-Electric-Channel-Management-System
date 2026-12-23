@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Optional
 from urllib.parse import quote
@@ -441,9 +441,14 @@ async def review_submission(
 # 销售评分
 # ═══════════════════════════════════════════════════════════════════════════
 
+# 业务时区：月末评分提醒按 Asia/Shanghai 判断，后端默认月份也用它，
+# 避免容器跑在 UTC 时，每月 1 日 0:00~8:00 之间把「上月」算错。
+BUSINESS_TIMEZONE = timezone(timedelta(hours=8), name="Asia/Shanghai")
+
+
 def _previous_month(now: Optional[datetime] = None) -> str:
-    """评分针对上月表现：返回上月 yyyy-mm（默认取当前时间上月）."""
-    now = now or datetime.now()
+    """评分针对上月表现：返回上月 yyyy-mm（默认按 Asia/Shanghai 当前时间取上月）."""
+    now = now or datetime.now(BUSINESS_TIMEZONE)
     if now.month == 1:
         return f"{now.year - 1}-12"
     return f"{now.year}-{now.month - 1:02d}"
@@ -493,12 +498,19 @@ async def get_survey_status(
             }
         specialists.append(sp_info)
 
+    # 真实进度：只统计「当前仍是专员」的评分对象，
+    # 避免某人被取消专员角色后 rated_count 超过 total_count。
+    specialist_ids = {u.id for u in specialists_users}
+    rated_ids = {tid for tid in submitted_map if tid in specialist_ids}
+
     return {
         "code": 0,
         "data": {
             "survey_month": month,
+            # submitted 保持旧语义（本月是否提交过任意一条），前端「已评分只读」依赖它
             "submitted": submitted,
-            "rated_count": len(submitted_surveys),
+            "rated_count": len(rated_ids),
+            "total_count": len(specialist_ids),
             "specialists": specialists,
         },
     }

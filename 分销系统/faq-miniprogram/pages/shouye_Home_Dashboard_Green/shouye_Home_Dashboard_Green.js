@@ -4,6 +4,11 @@ const {
   buildWeeklyQuizSeenKey,
   shouldShowWeeklyQuizBadge
 } = require('./weeklyQuizBadge');
+const {
+  getShanghaiDateKey,
+  isSameShanghaiDay,
+  isInLastWorkdaysOfMonth
+} = require('../../utils/ratingReminder');
 
 function stripCompanySuffix(name) {
   if (!name) {
@@ -65,8 +70,12 @@ Page({
     recognitionRole: '',
     recognitionScore: 0,
     recognitionLevel: { level: '启明星', level_icon: '☆' },
-    // 销售评分提醒
+    // 销售评分提醒（整月常驻卡片 + 月末工作日弹窗）
     showRatingReminder: false,
+    ratingRatedCount: 0,
+    ratingTotalCount: 0,
+    ratingCardDesc: '',
+    ratingPopupVisible: false,
     // 管理看板
     pendingReviewCount: 0,
     surveyProgress: null
@@ -421,11 +430,13 @@ Page({
     if (!notice || !notice.transaction_id) {
       this.setData({ conferenceVideoNotice: null });
       this.showPendingEnergyExpireNotice();
+      this.showPendingRatingPopup();
       return;
     }
 
     this.setData({ conferenceVideoNotice: null });
     this.showPendingEnergyExpireNotice();
+    this.showPendingRatingPopup();
     try {
       await app.request({
         url: '/api/rewards/notices/read',
@@ -503,10 +514,12 @@ Page({
 
   closeEnergyExpireNotice() {
     this.setData({ energyExpireNoticeVisible: false });
+    this.showPendingRatingPopup();
   },
 
   goToEnergyMallFromExpireNotice() {
     this.setData({ energyExpireNoticeVisible: false });
+    this.showPendingRatingPopup();
     wx.switchTab({ url: '/pages/energy-mall/index' });
   },
 
@@ -549,49 +562,118 @@ Page({
     return { level: '极星', level_icon: '✧' };
   },
 
-  isLastThreeWorkdays() {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth();
-    const lastDay = new Date(year, month + 1, 0);
-    let workdayCount = 0;
-    const d = new Date(lastDay);
-    while (workdayCount < 3) {
-      if (d.getDay() !== 0 && d.getDay() !== 6) {
-        workdayCount++;
-      }
-      if (d.getDate() === now.getDate() && d.getMonth() === now.getMonth()) {
-        return true;
-      }
-      d.setDate(d.getDate() - 1);
-    }
-    return false;
+  // ── 销售评分提醒 ─────────────────────────────────────────────────────────
+
+  getRatingPopupStorageKey() {
+    return `salesRatingPopupAt:${app.globalData.userId || 'guest'}`;
   },
 
+  // 读取上次弹窗时间（毫秒时间戳），无记录或数据损坏时返回 0
+  getRatingPopupShownAt() {
+    try {
+      const stored = Number(wx.getStorageSync(this.getRatingPopupStorageKey()));
+      return Number.isFinite(stored) && stored > 0 ? stored : 0;
+    } catch (err) {
+      return 0;
+    }
+  },
+
+  // 拉取评分进度：rated_count / total_count 为后端真实进度（口径=当前专员人数）
   async loadSalesRatingReminder() {
     try {
       const result = await app.request({
         url: '/api/recognition/surveys/status',
         retryCount: 0
       });
-      const today = new Date();
-      const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-      let workdaysLeft = 0;
-      const checkDay = new Date(lastDay);
-      while (workdaysLeft < 3) {
-        if (checkDay.getDay() !== 0 && checkDay.getDay() !== 6) {
-          workdaysLeft++;
-          if (checkDay.toDateString() === today.toDateString()) {
-            this.setData({ showRatingReminder: true });
-            return;
-          }
-        }
-        checkDay.setDate(checkDay.getDate() - 1);
-      }
-      this.setData({ showRatingReminder: !result || !result.submitted });
+
+      const totalCount = Math.max(0, Number(result && result.total_count) || 0);
+      const ratedCount = Math.min(totalCount, Math.max(0, Number(result && result.rated_count) || 0));
+      // 「完成」口径：本月提交过至少 1 条即算完成（销售只需评有对接的专员，不要求评满）
+      const submittedAtLeastOne = ratedCount >= 1;
+      const cardDesc = ratedCount >= totalCount && totalCount > 0
+        ? `本月已评 ${ratedCount}/${totalCount} 位，感谢您的反馈`
+        : `本月已评 ${ratedCount}/${totalCount} 位，可继续评分`;
+
+      // 未拿到有效总数前不允许弹窗，避免接口异常时误弹
+      this._ratingTotalCount = totalCount;
+      this._ratingSubmitted = submittedAtLeastOne;
+
+      this.setData({
+        ratingRatedCount: ratedCount,
+        ratingTotalCount: totalCount,
+        ratingCardDesc: cardDesc,
+        // 卡片整月常驻（销售可能继续评其他人）；无可评专员时才不显示
+        showRatingReminder: totalCount > 0
+      });
+
+      this.checkRatingPopup();
     } catch (err) {
       console.warn('Rating reminder load failed:', err);
+      this.setData({ showRatingReminder: false });
+      this._ratingTotalCount = undefined;
     }
+  },
+
+  // 弹窗条件：末 3 个工作日 + 本月还没提交过评分 + 当天未弹过 + 无其它居中弹窗
+  checkRatingPopup() {
+    if (app.globalData.guestMode || !app.globalData.userId) {
+      return;
+    }
+    if (typeof this._ratingTotalCount !== 'number') {
+      return;
+    }
+    if (this._ratingTotalCount <= 0 || this._ratingSubmitted) {
+      return;
+    }
+    if (this.data.ratingPopupVisible) {
+      return;
+    }
+    if (!isInLastWorkdaysOfMonth()) {
+      return;
+    }
+
+    // 按上海时区的自然日去重：每天最多弹一次
+    const shownAt = this.getRatingPopupShownAt();
+    if (shownAt && isSameShanghaiDay(shownAt, Date.now())) {
+      return;
+    }
+
+    // 与奖励/积分清零弹窗互斥，叠加会盖成两层，排队到它们关闭后再弹
+    if (this.data.conferenceVideoNotice || this.data.energyExpireNoticeVisible) {
+      this._pendingRatingPopup = true;
+      return;
+    }
+
+    this.showRatingPopup();
+  },
+
+  showRatingPopup() {
+    this._pendingRatingPopup = false;
+    try {
+      wx.setStorageSync(this.getRatingPopupStorageKey(), Date.now());
+    } catch (err) {
+      // 写失败只会导致下次进首页重复弹一次，不影响功能
+      console.warn('mark rating popup shown failed:', err);
+    }
+    this.setData({ ratingPopupVisible: true });
+  },
+
+  showPendingRatingPopup() {
+    if (!this._pendingRatingPopup) {
+      return;
+    }
+    this._pendingRatingPopup = false;
+    this.checkRatingPopup();
+  },
+
+  closeRatingPopup() {
+    this.setData({ ratingPopupVisible: false });
+    this.showPendingEnergyExpireNotice();
+  },
+
+  goToSalesRatingFromPopup() {
+    this.setData({ ratingPopupVisible: false });
+    this.goToSalesRating();
   },
 
   async loadManagerDashboard() {
