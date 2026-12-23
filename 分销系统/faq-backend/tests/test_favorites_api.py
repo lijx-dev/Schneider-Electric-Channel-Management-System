@@ -476,7 +476,25 @@ async def test_share_target_validation(
     duplicate = await client.post(
         "/api/favorite-groups", json={"name": "重复测试组"}, headers=auth(a_token)
     )
-    assert duplicate.status_code == 400
+    assert duplicate.status_code == 200
+    duplicate_data = duplicate.json()["data"]
+    assert duplicate_data["already_exists"] is True
+    assert duplicate_data["id"] == group_id
+
+
+@pytest.mark.asyncio
+async def test_create_multiple_groups_with_different_names(
+    client: AsyncClient,
+    test_db: async_sessionmaker[AsyncSession],
+):
+    _, token = await create_user(test_db, "fav-create-multi", "多组用户", "13800000075")
+
+    first = await create_group(client, token, "第一小组")
+    second = await create_group(client, token, "第二小组")
+
+    assert first["id"] != second["id"]
+    assert first["name"] == "第一小组"
+    assert second["name"] == "第二小组"
 
 
 @pytest.mark.asyncio

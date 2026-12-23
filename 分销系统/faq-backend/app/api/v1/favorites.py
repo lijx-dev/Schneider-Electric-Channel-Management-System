@@ -214,9 +214,10 @@ async def create_favorite_group_api(
     current_user_id: str = Depends(get_current_user_id),
 ) -> dict:
     enforce_rate_limit("favorites_group", current_user_id, limit=10, window_seconds=60)
-    group = await create_group(db, current_user_id, body.name)
+    group, already_exists = await create_group(db, current_user_id, body.name)
     await db.commit()
     data = await get_group_detail(db, group.id, current_user_id)
+    data["already_exists"] = already_exists
     return {"code": 0, "data": data}
 
 

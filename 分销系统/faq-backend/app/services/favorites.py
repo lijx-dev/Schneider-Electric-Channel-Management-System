@@ -663,25 +663,29 @@ def _serialize_group(
     }
 
 
-async def create_group(db: AsyncSession, me: str, name: str) -> FavoriteGroup:
+async def create_group(
+    db: AsyncSession, me: str, name: str
+) -> tuple[FavoriteGroup, bool]:
     normalized_name = normalize_group_name(name)
     existing = (
         await db.execute(
-            select(FavoriteGroup.id).where(
+            select(FavoriteGroup).where(
                 FavoriteGroup.owner_id == me,
                 FavoriteGroup.name == normalized_name,
             )
         )
     ).scalar_one_or_none()
     if existing:
-        raise HTTPException(status_code=400, detail="已存在同名小组")
+        # 创建接口按“所有者 + 名称”做幂等：重复提交或响应丢失后的重试
+        # 直接返回已有小组，避免前端反复看到“已存在同名小组”。
+        return existing, True
 
     group = FavoriteGroup(owner_id=me, name=normalized_name)
     db.add(group)
     await db.flush()
     db.add(FavoriteGroupMember(group_id=group.id, user_id=me, role="owner"))
     await db.flush()
-    return group
+    return group, False
 
 
 async def list_groups(db: AsyncSession, me: str) -> list[dict[str, Any]]:
