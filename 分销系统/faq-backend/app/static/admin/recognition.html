@@ -584,6 +584,17 @@
     recShowModal('recConfirmModal');
   }
 
+  // 撤销发布：把已发布的获奖记录改回未发布，后端会同步扣回已发放的积分
+  function recUnpublish(id, desc, reload) {
+    recShowConfirm('确定撤销「' + escapeHtml(desc) + '」的发布吗？撤销后会扣回已发放的积分，该记录回到未发布状态，可重新计算。', async function() {
+      try {
+        var data = await request(REC_API + '/awards/unpublish', { method: 'POST', body: { award_ids: [id] } });
+        alert(data && data.message ? data.message : '撤销成功');
+        reload();
+      } catch (e) { alert('撤销失败：' + e.message); }
+    });
+  }
+
   // Tab 切换
   document.querySelectorAll('.rec-tab').forEach(function(btn) {
     btn.addEventListener('click', function() {
@@ -773,11 +784,19 @@
         '<td>' + escapeHtml(a.rank || '-') + '</td>' +
         '<td>' + escapeHtml(a.points_awarded) + '</td>' +
         '<td>' + recPublishedLabel(a.published) + '</td>' +
-        '<td>' + (!a.published ? '<button class="ghost-btn rec-edit-award-btn" data-id="' + a.id + '">调整</button>' : '') + '</td>' +
+        '<td>' + (!a.published
+          ? '<button class="ghost-btn rec-edit-award-btn" data-id="' + a.id + '">调整</button>'
+          : '<button class="ghost-btn rec-unpublish-btn" data-id="' + a.id + '" data-name="' + escapeHtml(recAwardTypeLabel(a.award_type) + '-' + a.user_name) + '">撤销发布</button>') + '</td>' +
       '</tr>';
     }).join('') || '<tr><td colspan="7">暂无数据，请先点击"计算月度评选"</td></tr>';
 
     recEl('recSelectAllMonthly').checked = false;
+
+    recEl('recMonthlyAwardsBody').querySelectorAll('.rec-unpublish-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        recUnpublish(parseInt(this.getAttribute('data-id')), this.getAttribute('data-name'), recLoadMonthlyAwards);
+      });
+    });
   }
 
   async function recCalcMonthly() {
@@ -842,7 +861,8 @@
         '<td>' + (a.score != null ? a.score.toFixed(1) : '-') + '</td>' +
         '<td>' + escapeHtml(a.points_awarded) + '</td>' +
         '<td>' + recPublishedLabel(a.published) + '</td>' +
-        '<td><button class="ghost-btn rec-score-detail-btn" data-id="' + a.id + '">明细</button></td>' +
+        '<td><button class="ghost-btn rec-score-detail-btn" data-id="' + a.id + '">明细</button>' +
+        (a.published ? '<button class="ghost-btn rec-unpublish-btn" data-id="' + a.id + '" data-name="' + escapeHtml(recAwardTypeLabel(a.award_type) + '-' + a.user_name) + '">撤销发布</button>' : '') + '</td>' +
       '</tr>';
     }).join('') || '<tr><td colspan="8">暂无数据，请先点击"计算季度评选"</td></tr>';
 
@@ -850,6 +870,11 @@
 
     recEl('recQuarterlyAwardsBody').querySelectorAll('.rec-score-detail-btn').forEach(function(btn) {
       btn.addEventListener('click', function() { recShowScoreDetail(parseInt(this.getAttribute('data-id'))); });
+    });
+    recEl('recQuarterlyAwardsBody').querySelectorAll('.rec-unpublish-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        recUnpublish(parseInt(this.getAttribute('data-id')), this.getAttribute('data-name'), recLoadQuarterlyAwards);
+      });
     });
   }
 
@@ -939,11 +964,18 @@
         '<td>' + escapeHtml(a.rank || '-') + '</td>' +
         '<td>' + (a.score != null ? a.score.toFixed(1) : '-') + '</td>' +
         '<td>' + escapeHtml(a.points_awarded) + '</td>' +
-        '<td>' + recPublishedLabel(a.published) + '</td>' +
+        '<td>' + recPublishedLabel(a.published) +
+        (a.published ? '<button class="ghost-btn rec-unpublish-btn" data-id="' + a.id + '" data-name="' + escapeHtml('年度渠道之星-' + a.user_name) + '">撤销发布</button>' : '') + '</td>' +
       '</tr>';
     }).join('') || '<tr><td colspan="6">暂无数据，请先点击"计算年度评选"</td></tr>';
 
     recEl('recSelectAllAnnual').checked = false;
+
+    recEl('recAnnualAwardsBody').querySelectorAll('.rec-unpublish-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        recUnpublish(parseInt(this.getAttribute('data-id')), this.getAttribute('data-name'), recLoadAnnualAwards);
+      });
+    });
   }
 
   async function recCalcAnnual() {

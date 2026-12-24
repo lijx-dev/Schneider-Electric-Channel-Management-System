@@ -1132,6 +1132,92 @@ async def publish_awards(
     return {"code": 0, "data": {"message": f"已发布 {published_count} 条获奖记录并发放积分"}}
 
 
+@router.post("/awards/unpublish")
+async def unpublish_awards(
+    body: PublishRequest,
+    user_id: str = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """撤销发布：已发布的获奖记录改回未发布，并扣回当时发放的积分.
+
+    award_points() 无幂等去重，每次发布会新增一条积分流水并累加
+    users.recognition_score，因此撤销时必须同步删除对应流水并扣回分值，
+    否则重新发布会造成重复计分。
+    """
+    if not body.award_ids:
+        return {"code": 1, "message": "请指定要撤销的获奖记录"}
+
+    result = await db.execute(
+        select(RecognitionAward).where(
+            RecognitionAward.id.in_(body.award_ids),
+            RecognitionAward.published == True,
+        )
+    )
+    awards = result.scalars().all()
+
+    if not awards:
+        return {"code": 1, "message": "没有可撤销的已发布记录"}
+
+    revoked_count = 0
+    revoked_points = 0
+    # 同一次请求内避免同一条积分流水被两条获奖记录重复扣回
+    consumed_point_ids: set[int] = set()
+
+    for award in awards:
+        conditions = [
+            RecognitionPoints.user_id == award.user_id,
+            RecognitionPoints.award_type == award.award_type,
+            # 月度按月份、季度按季度定位；年度两者都为空，靠分值与时间倒序兜底
+            RecognitionPoints.related_month == award.award_month
+            if award.award_month
+            else RecognitionPoints.related_month.is_(None),
+            RecognitionPoints.related_quarter == award.award_quarter
+            if award.award_quarter
+            else RecognitionPoints.related_quarter.is_(None),
+        ]
+        if award.points_awarded is not None:
+            conditions.append(RecognitionPoints.point_change == award.points_awarded)
+        if consumed_point_ids:
+            conditions.append(RecognitionPoints.id.notin_(consumed_point_ids))
+
+        point_result = await db.execute(
+            select(RecognitionPoints)
+            .where(*conditions)
+            .order_by(RecognitionPoints.created_at.desc(), RecognitionPoints.id.desc())
+            .limit(1)
+        )
+        point_record = point_result.scalar_one_or_none()
+
+        if point_record:
+            consumed_point_ids.add(point_record.id)
+            user_result = await db.execute(select(User).where(User.id == award.user_id))
+            target_user = user_result.scalar_one_or_none()
+            if target_user:
+                target_user.recognition_score = max(
+                    0, (target_user.recognition_score or 0) - point_record.point_change
+                )
+            revoked_points += point_record.point_change
+            await db.delete(point_record)
+
+        award.published = False
+        revoked_count += 1
+
+    await db.flush()
+
+    skipped = len(body.award_ids) - revoked_count
+    message = f"已撤销 {revoked_count} 条获奖记录，扣回积分 {revoked_points} 分"
+    if skipped > 0:
+        message += f"；另有 {skipped} 条未发布记录已跳过"
+    return {
+        "code": 0,
+        "data": {
+            "message": message,
+            "revoked_count": revoked_count,
+            "revoked_points": revoked_points,
+        },
+    }
+
+
 @router.get("/awards/results")
 async def get_award_results(
     year: Optional[int] = Query(None),
